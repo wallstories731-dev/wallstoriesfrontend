@@ -53,7 +53,7 @@ export default function AccountPage() {
     void completeAccountRedirect()
       .then(async (recovery) => {
         await refresh()
-        if (active && recovery) setMode("password")
+        if (active && recovery && !googleLoginOnly) setMode("password")
       })
       .catch(() => {
         if (active)
@@ -90,7 +90,8 @@ export default function AccountPage() {
       setBusy(false)
     }
   }
-  const googleOnly = googleLoginOnly && (mode === "login" || mode === "signup")
+  // Keep every customer password form hidden when Google-only sign-in is enabled.
+  const googleOnly = googleLoginOnly
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy) return

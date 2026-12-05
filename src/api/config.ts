@@ -10,8 +10,8 @@ export const API_CONFIG = {
   backendUrl,
   configured,
 
-  /** true = customers sign in with Google only; false = email + password only. */
-  googleLogin: env.VITE_GOOGLE_LOGIN === "true",
+  /** Google-only by default; explicitly set false to enable customer password forms. */
+  googleLogin: env.VITE_GOOGLE_LOGIN?.trim().toLowerCase() !== "false",
   googleClientId: env.VITE_GOOGLE_CLIENT_ID?.trim() || "",
   
   // Payments always go through the backend + Razorpay; there is no mock mode.
