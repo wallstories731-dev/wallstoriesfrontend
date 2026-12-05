@@ -73,6 +73,9 @@ export type AdminOrder = {
   city: string
   pincode: string
   address?: string
+  isCollegeStudent?: boolean
+  collegeName?: string
+  rollNumber?: string
   // Items
   items: AdminOrderItem[]
   // Pricing

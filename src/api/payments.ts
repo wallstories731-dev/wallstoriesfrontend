@@ -1,6 +1,7 @@
 import { getBackendClient } from "./backendClient"
 import { ensureCheckoutSession } from "./auth"
 import { API_CONFIG } from "./config"
+import { formatShippingAddress, validateCheckoutCustomer, type CheckoutCustomer } from "./checkout"
 
 /**
  * Online payments. The UI only calls the functions in this file.
@@ -24,14 +25,7 @@ export type PaymentRequest = {
   /** Total in rupees. Used for display and as a cross-check; the server decides the real amount. */
   amount: number
   items: PaymentItem[]
-  customer: {
-    name: string
-    phone: string
-    email?: string
-    address: string
-    city: string
-    pincode: string
-  }
+  customer: CheckoutCustomer
 }
 
 export type PaymentOrder = {
@@ -57,18 +51,6 @@ export class PaymentCancelled extends Error {
     super("Payment cancelled")
     this.name = "PaymentCancelled"
   }
-}
-
-/**
- * The backend stores one free-text address and derives the shipping zone from
- * the 6-digit pincode inside it, so name, city and pincode are folded in here.
- */
-function formatShippingAddress(c: PaymentRequest["customer"]): string {
-  const address = c.address.trim()
-  const pin = c.pincode.trim()
-  const parts = [c.name.trim(), address, c.city.trim()].filter(Boolean)
-  const line = parts.join(", ")
-  return pin && !address.includes(pin) ? `${line} - ${pin}` : line
 }
 
 /** Replace the server-side cart with the given lines (used for multi-item checkout). */
@@ -248,4 +230,35 @@ export async function verifyPayment(proof: PaymentProof): Promise<{ ok: boolean 
   }
   
   return { ok: response.success }
+}
+
+/** Submit an unpaid order; no Razorpay call and no browser-only order fallback. */
+export async function createCashOnDeliveryOrder(req: PaymentRequest): Promise<{ orderId: string; total: number }> {
+  const errors = validateCheckoutCustomer(req.customer)
+  if (Object.keys(errors).length) throw new Error(Object.values(errors)[0])
+  if (!req.items.length) throw new Error("Select at least one print.")
+  await ensureCheckoutSession()
+  const client = getBackendClient()
+  await syncServerCart(req.items)
+  const response = await client.request('/api/order', {
+    method: 'POST',
+    body: JSON.stringify({
+      shippingAddress: formatShippingAddress(req.customer),
+      phone: req.customer.phone,
+      customerName: req.customer.name.trim(),
+      paymentMethod: 'COD',
+      isCollegeStudent: !!req.customer.isCollegeStudent,
+      ...(req.customer.isCollegeStudent ? {
+        collegeName: req.customer.collegeName?.trim(),
+        rollNumber: req.customer.rollNumber?.trim() || undefined,
+      } : {}),
+    }),
+  })
+  if (!response.success) throw new Error(response.message || "Could not submit your order.")
+  const data = response.data
+  if (typeof data?.orderId !== 'string' || !data.orderId ||
+      typeof data.totalAmount !== 'number' || !Number.isFinite(data.totalAmount) || data.totalAmount <= 0) {
+    throw new Error("The server did not return an order confirmation. Check My Orders before retrying.")
+  }
+  return { orderId: data.orderId, total: data.totalAmount }
 }

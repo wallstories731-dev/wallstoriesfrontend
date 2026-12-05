@@ -1,3 +1,4 @@
+import { validateCheckoutCustomer, type CheckoutErrors } from "../api/checkout"
 import { makeOrderReference } from "../api/orderRef"
 import useModal from "../hooks/useModal"
 import { useEffect, useRef, useState } from "react"
@@ -7,6 +8,7 @@ import {
   getContactSettings,
   paymentsEnabled,
   createPaymentOrder,
+  createCashOnDeliveryOrder,
   openRazorpay,
   verifyPayment,
   PaymentCancelled,
@@ -95,7 +97,7 @@ function Field({
       {textarea ? (
         <textarea aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} maxLength={id === "cp-note" ? 1000 : 500} id={id} rows={2} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
       ) : (
-        <input aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} maxLength={id === "cp-name" || id === "cp-city" ? 100 : id === "cp-email" ? 254 : id === "cp-phone" ? 10 : 6} id={id} type={type} inputMode={type === "tel" ? "numeric" : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={cls} />
+        <input aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} aria-required={required} maxLength={id === "cp-pincode" ? 6 : id === "cp-email" ? 254 : id === "cp-phone" ? 10 : 100} id={id} type={type} inputMode={type === "tel" ? "numeric" : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={cls} />
       )}
       {error && <p id={id+"-error"} role="alert" className="mt-1 text-[11px] text-danger">{error}</p>}
     </div>
@@ -225,7 +227,9 @@ function ConfirmationView({
         </div>
 
         {/* Status chip */}
-        {order.payment ? (
+        {order.via === "cod" ? (
+          <p role="status" className="mb-6 text-center text-[13px] text-success">Order submitted · Cash on delivery · awaiting seller review</p>
+        ) : order.payment ? (
           <div className="mb-6 space-y-2">
             <div className="flex items-center justify-center gap-2 rounded-full border border-success/30 bg-success-soft px-4 py-2">
               <CheckIcon className="h-3.5 w-3.5 text-success" />
@@ -246,7 +250,7 @@ function ConfirmationView({
           </div>
         )}
 
-        {!order.payment && <div className="chat-handoff">
+        {!order.payment && order.via !== "cod" && <div className="chat-handoff">
           <p>{order.via === "whatsapp" ? "Your order text is filled in WhatsApp. Review it and tap Send." : order.via === "instagram" ? "Copy the order below, paste it into Instagram, then tap Send." : "Paste this order into your preferred chat, then tap Send."}</p>
           <label>Your prepared message<textarea readOnly value={message} rows={8} aria-label="Prepared order message" onFocus={e=>e.currentTarget.select()}/></label>
           <div className="chat-handoff-actions"><a href={"https://wa.me/"+getContactSettings().whatsappNumber+"?text="+encodeURIComponent(message)} target="_blank" rel="noopener noreferrer">Open WhatsApp</a><button onClick={async()=>{window.open("https://ig.me/m/"+shop.instagramUsername,"_blank","noopener,noreferrer");const ok=await copyText(message);setCopyStatus(ok?"Copied. Paste and send in Instagram.":"Select the message above and copy it manually, then paste in Instagram.")}}>Copy &amp; open Instagram</button><button onClick={async()=>{const ok=await copyText(message);setCopyStatus(ok?"Order copied.":"Select the message above and copy it manually.")}}>Copy order message</button><button onClick={onEdit}>Edit selection</button></div>
@@ -256,7 +260,7 @@ function ConfirmationView({
         {/* 3 steps */}
         <p className="mb-4 text-[11px] font-semibold tracking-[0.18em] text-ink-soft uppercase">What happens next</p>
         <div className="space-y-4">
-          {(order.payment?.test ? [{step:"01",title:"Test checkout completed",body:"No real money was taken. This test receipt does not confirm an order for printing."}] : order.payment ? PAID_STEPS : NEXT_STEPS).map((s) => (
+          {(order.via === "cod" ? [{step:"01",title:"Seller reviews your order",body:"Your order has been submitted. The seller can review your details and arrange delivery."},{step:"02",title:"Pay on delivery",body:"No online payment was collected. Pay when your order arrives."}] : order.payment?.test ? [{step:"01",title:"Test checkout completed",body:"No real money was taken. This test receipt does not confirm an order for printing."}] : order.payment ? PAID_STEPS : NEXT_STEPS).map((s) => (
             <div key={s.step} className="flex gap-4">
               <span
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-hairline text-[11px] font-semibold text-ink-soft"
@@ -285,7 +289,7 @@ function ConfirmationView({
             ))}
           </ul>
           <div className="mt-3 flex items-center justify-between border-t border-hairline pt-3">
-            <span className="text-[12px] text-ink-soft">{order.payment?.test ? "Test total" : order.payment ? "Total paid" : "Estimated subtotal"}</span>
+            <span className="text-[12px] text-ink-soft">{order.payment?.test ? "Test total" : order.payment ? "Total paid" : order.via === "cod" ? "Total due on delivery" : "Estimated subtotal"}</span>
             <span className="font-semibold text-[16px] text-ink">{formatMoney(order.total)}</span>
           </div>
         </div>
@@ -334,7 +338,7 @@ type Props = {
   onToast: (msg: string) => void
 }
 
-type FormErrors = Partial<Record<"name" | "city" | "pincode" | "phone" | "address" | "email", string>>
+type FormErrors = CheckoutErrors
 
 export default function CartPanel({ open, onClose, onToast }: Props) {
   const store = useStore()
@@ -352,6 +356,9 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
   const [phone, setPhone] = useState("")
   const [email, setEmail] = useState("")
   const [address, setAddress] = useState("")
+  const [isCollegeStudent, setIsCollegeStudent] = useState(false)
+  const [collegeName, setCollegeName] = useState("")
+  const [rollNumber, setRollNumber] = useState("")
   const [paying, setPaying] = useState(false)
   const [payError, setPayError] = useState("")
   const [checkoutTest, setCheckoutTest] = useState(false)
@@ -369,14 +376,14 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
 
   useEffect(() => {
     setQuote(null)
-    if (!open || !pincodeValid || count === 0) { setQuoteStatus("idle"); return }
+    if (isCollegeStudent || !open || !pincodeValid || count === 0) { setQuoteStatus("idle"); return }
     let active = true
     setQuoteStatus("loading")
     quoteShipping(pincode, count, total)
       .then((q) => { if (active) { setQuote(q); setQuoteStatus("ready") } })
       .catch(() => { if (active) setQuoteStatus("error") })
     return () => { active = false }
-  }, [open, pincode, pincodeValid, count, total])
+  }, [open, pincode, pincodeValid, count, total, isCollegeStudent])
 
   // Reset confirmation when panel is closed and re-opened
   useEffect(() => {
@@ -390,19 +397,18 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
   function validate(): FormErrors {
     const errs: FormErrors = {}
     if (!name.trim()) errs.name = "Name is required"
+    if (isCollegeStudent) return validateCheckoutCustomer(customerDetails())
     if (!city.trim()) errs.city = "City is required"
     if (!pincode.trim() || !/^[1-9]\d{5}$/.test(pincode.trim())) errs.pincode = "Enter a valid 6-digit pincode"
     return errs
   }
 
+  function customerDetails() {
+    return { name, phone, email: isCollegeStudent ? undefined : email, address, city, pincode, isCollegeStudent, collegeName, rollNumber }
+  }
+
   function validateOnline(): FormErrors {
-    const errs = validate()
-    if (!/^[6-9]\d{9}$/.test(phone.replace(/\D/g, ""))) {
-      errs.phone = "Enter a 10-digit mobile number"
-    }
-    if (address.trim().length < 8) errs.address = "Enter your full delivery address"
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errs.email = "Enter a valid email or leave it blank"
-    return errs
+    return validateCheckoutCustomer(customerDetails())
   }
 
   // ── Unique print count for progress bar ─────────────────────────────────────
@@ -411,9 +417,9 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
 
   const quoteReady = quoteStatus === "ready" && !!quote
   const unserviceable = quoteReady && !quote!.serviceable
-  const shippingFee = quoteReady && quote!.serviceable ? quote!.fee : 0
+  const shippingFee = !isCollegeStudent && quoteReady && quote!.serviceable ? quote!.fee : 0
   const payTotal = total + shippingFee
-  const canOrder = pincodeValid && ((quoteReady && quote!.serviceable) || quoteStatus === "error")
+  const canOrder = isCollegeStudent || (pincodeValid && ((quoteReady && quote!.serviceable) || quoteStatus === "error"))
   const shippingNote = quoteReady && quote!.serviceable
     ? (shippingFee === 0 ? "Shipping: Free" : "Estimated shipping: " + formatMoney(shippingFee)) +
       " · Estimated total: " + formatMoney(payTotal) + ". Payment not yet made."
@@ -433,11 +439,14 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
       ref: makeOnlineRef(),
       lines: orderLines,
       name: name.trim(),
-      phone: "",
+      phone: phone.trim(),
+      isCollegeStudent,
+      collegeName: isCollegeStudent ? collegeName.trim() : undefined,
+      rollNumber: isCollegeStudent ? rollNumber.trim() : undefined,
       city: city.trim(),
       pincode: pincode.trim(),
       note: note.trim(),
-      total: via === "online" ? payTotal : total,
+      total: via === "online" || via === "cod" ? payTotal : total,
       sentAt: Date.now(),
       via,
       status: "sent",
@@ -451,7 +460,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
     setErrors(errs)
     if (Object.keys(errs).length > 0) { document.getElementById("cp-" + Object.keys(errs)[0])?.focus(); return }
     const order = buildOrder("copy") // via overridden by caller
-    const message = buildMessage(lines, total, name, city, pincode, note, order.ref, shippingNote)
+    const message = buildMessage(lines, total, name, isCollegeStudent ? collegeName : city, isCollegeStudent ? "Not applicable (college delivery)" : pincode, [note, ...(isCollegeStudent ? ["College student", "Phone: " + phone, "College: " + collegeName, ...(rollNumber.trim() ? ["Roll number: " + rollNumber] : [])] : [])].filter(Boolean).join("\n"), order.ref, shippingNote)
     setPreparedMessage(message)
     cb(order, message)
   }
@@ -489,6 +498,29 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
     })
   }
 
+  const handleCashOnDelivery = async () => {
+    if (paying || !lines.length) return
+    setTouched(true)
+    setPayError("")
+    const errs = validateOnline()
+    setErrors(errs)
+    if (Object.keys(errs).length) { document.getElementById("cp-" + Object.keys(errs)[0])?.focus(); return }
+    const snapshot = buildOrder("cod")
+    setPaying(true)
+    try {
+      const result = await createCashOnDeliveryOrder({
+        ref: snapshot.ref, amount: payTotal, customer: customerDetails(),
+        items: lines.map(l => ({ productId: l.posterId, variantId: l.poster.variantIds?.[l.size], size: l.size, qty: l.qty })),
+      })
+      const order: SentOrder = { ...snapshot, ref: result.orderId.slice(0, 8).toUpperCase(), total: result.total, address: isCollegeStudent ? collegeName.trim() : address.trim() }
+      addSentOrder(order)
+      clearCart()
+      setSentOrder(order)
+    } catch (error) {
+      setPayError(error instanceof Error ? error.message : "Could not submit your order. Please try again.")
+    } finally { setPaying(false) }
+  }
+
   // ── Online payment ───────────────────────────────────────────────────────────
 
 
@@ -514,10 +546,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
         ref,
         amount: payTotal,
         items: lines.map((l: DetailedLine) => ({ productId: l.posterId, variantId: l.poster.variantIds?.[l.size], size: l.size, qty: l.qty })),
-        customer: {
-          name: name.trim(), phone: digits, email: email.trim() || undefined,
-          address: address.trim(), city: city.trim(), pincode: pincode.trim(),
-        },
+        customer: customerDetails(),
       })
 
       const testPayment = !!paymentOrder.keyId?.startsWith("rzp_test_")
@@ -569,7 +598,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
         <header className="flex items-baseline justify-between border-b border-hairline px-6 py-5">
           <div>
             <h2 className="font-display font-semibold tracking-[-0.02em] text-[22px] leading-none text-ink">
-              {sentOrder ? (sentOrder.payment ? "Order placed" : "Order prepared") : "Your selection"}
+              {sentOrder ? (sentOrder.payment || sentOrder.via === "cod" ? "Order placed" : "Order prepared") : "Your selection"}
             </h2>
             <p className="mt-1.5 text-[12px] text-ink-soft">
               {sentOrder
@@ -628,6 +657,11 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
                       error={touched ? errors.name : undefined}
                     />
                   </div>
+                  <label className="col-span-2 flex items-center gap-2 text-[14px]">
+                    <input type="checkbox" checked={isCollegeStudent} onChange={e => { setIsCollegeStudent(e.target.checked); setErrors({}); setPayError("") }} />
+                    I am a college student
+                  </label>
+                  {!isCollegeStudent && <>
                   <Field
                     id="cp-city" label="City" value={city} onChange={setCity}
                     placeholder="Mumbai" required
@@ -638,19 +672,25 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
                     placeholder="6-digit" required type="text"
                     error={touched ? errors.pincode : undefined}
                   />
-                  {paymentsEnabled && (
-                    <>
+                  </>}
+                  {isCollegeStudent && <>
+                    <div className="col-span-2"><Field id="cp-collegeName" label="College name" value={collegeName} onChange={setCollegeName} placeholder="Your college name" required error={touched ? errors.collegeName : undefined} /></div>
+                    <div className="col-span-2"><Field id="cp-rollNumber" label="Roll number (optional)" value={rollNumber} onChange={setRollNumber} placeholder="Your roll number" /></div>
+                  </>}
+                  <>
+
                       <div className="col-span-2 -mb-1 mt-1">
                         <p className="text-[11px] leading-relaxed text-ink-soft">
-                          Needed only if you pay online:
+                          Required for cash on delivery or online checkout:
                         </p>
                       </div>
                       <Field
-                        id="cp-phone" label="Mobile" value={phone}
+                        id="cp-phone" label="Mobile" value={phone} required
                         onChange={(v) => setPhone(v.replace(/\D/g, "").slice(0, 10))}
                         placeholder="10-digit number" type="tel"
                         error={touched ? errors.phone : undefined}
                       />
+                      {!isCollegeStudent && <>
                       <Field
                         id="cp-email" label="Email (optional)" value={email} onChange={setEmail}
                         placeholder="for your receipt" type="email"
@@ -663,15 +703,15 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
                           error={touched ? errors.address : undefined}
                         />
                       </div>
-                    </>
-                  )}
-                  <div className="col-span-2">
+                      </>}
+                  </>
+                  {!isCollegeStudent && <div className="col-span-2">
                     <Field
                       id="cp-note" label="Note (optional)" value={note} onChange={setNote}
                       placeholder="Anything the seller should know…"
                       textarea
                     />
-                  </div>
+                  </div>}
                 </fieldset>
               </div>
             </div>
@@ -694,7 +734,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
               {/* Shipping status */}
               <p role="status" className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-soft">
                 <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${unserviceable ? "bg-danger" : "bg-success"}`} />
-                {!pincodeValid
+                {isCollegeStudent ? "College delivery: the seller will contact you to arrange delivery." : !pincodeValid
                   ? "Enter your 6-digit pincode to see shipping and order options"
                   : quoteStatus === "loading" || quoteStatus === "idle"
                   ? "Calculating shipping…"
@@ -709,6 +749,10 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
               {canOrder && (
               <>
               <div className="mt-4 grid gap-2.5">
+                <button type="button" onClick={handleCashOnDelivery} disabled={paying} className="min-h-[50px] rounded-full bg-ink px-6 text-[14px] font-medium text-ground disabled:opacity-60">
+                  {paying ? "Processing order…" : "Place order · Cash on delivery"}
+                </button>
+                <p className="text-center text-[11px] text-ink-soft">Pay on delivery. Your order is submitted to the seller for review.</p>
                 <div className="online-payment-option">
                     <div className="payment-heading"><span>Razorpay online payment</span><span className="payment-status">{paymentsEnabled ? (checkoutTest ? "Test checkout" : "Razorpay checkout") : "Currently unavailable"}</span></div>
                     {payError && (
@@ -764,7 +808,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
               </div>
 
               <p className="mt-3 text-center text-[11px] leading-relaxed text-[var(--color-ink-soft)]">
-                {paymentsEnabled ? "Chat orders are confirmed with you before any payment" : "Orders for WhatsApp/Instagram only — confirmed in chat"}
+                {paymentsEnabled ? "Chat orders are confirmed with you before any payment" : "Cash on delivery orders are submitted here; chat orders are confirmed in chat"}
               </p>
               </>
               )}

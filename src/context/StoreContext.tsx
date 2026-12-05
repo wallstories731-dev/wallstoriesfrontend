@@ -95,7 +95,10 @@ export type SentOrder = {
   note: string;
   total: number;
   sentAt: number;
-  via: "instagram" | "whatsapp" | "copy" | "online";
+  via: "instagram" | "whatsapp" | "copy" | "online" | "cod";
+  isCollegeStudent?: boolean;
+  collegeName?: string;
+  rollNumber?: string;
   status: "sent";
   address?: string;
   /** Present when the customer paid online. */

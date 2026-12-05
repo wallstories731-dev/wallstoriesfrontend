@@ -393,7 +393,7 @@ export default function AdminWorkspace({
                   : section === "prints"
                     ? "Manage artwork, prices, sizes and published posters."
                     : section === "orders"
-                      ? "Follow verified payments from printing to delivery."
+                      ? "Review cash on delivery and online orders through delivery."
                       : "Manage your storefront and keep every corner up to date."}
               </p>
             </div>
@@ -788,10 +788,10 @@ export default function AdminWorkspace({
                   >
                     <option value="all">All statuses</option>
                     {Object.entries(STATUS_LABELS)
-                      .filter(([s]) => !["contacted", "confirmed"].includes(s))
+                      .filter(([s]) => !["contacted", "printed"].includes(s))
                       .map(([s, label]) => (
                         <option key={s} value={s}>
-                          {s === "new" ? "Awaiting payment" : label}
+                          {s === "new" ? "New / awaiting payment" : label}
                         </option>
                       ))}
                   </select>
@@ -828,7 +828,7 @@ export default function AdminWorkspace({
                 Export order CSV
               </button>
               <p className="admin-caption">
-                Latest 500 live online orders. WhatsApp and Instagram messages
+                Cash on delivery and online orders. WhatsApp and Instagram messages
                 are handled in those apps. Payment status is verified by the
                 server.
               </p>
@@ -997,7 +997,7 @@ function OrderTable({
               <td>
                 <span className="admin-pill">
                   {o.status === "new"
-                    ? "Awaiting payment"
+                    ? (o.paymentMethod === "Cash on delivery" ? "New · COD" : "Awaiting payment")
                     : STATUS_LABELS[o.status]}
                 </span>
               </td>
@@ -1045,8 +1045,9 @@ function OrderDetail({
     [note, setNote] = useState("");
   const next: string | undefined = (
     {
-      new: "cancelled",
-      paid: "printed",
+      new: order.paymentMethod === "Cash on delivery" ? "confirmed" : "cancelled",
+      confirmed: "shipped",
+      paid: "shipped",
       printed: "shipped",
       shipped: "delivered",
     } as Record<string, string>
@@ -1079,6 +1080,8 @@ function OrderDetail({
         <p>
           {order.phone} {order.email}
         </p>
+        {order.isCollegeStudent && <p>College student · {order.collegeName}{order.rollNumber ? " · Roll number: " + order.rollNumber : ""}</p>}
+        <p>Payment method: {order.paymentMethod || "Not specified"}</p>
         <ul className="admin-order-items">
           {order.items.map((item, i) => (
             <li key={i}>
@@ -1093,14 +1096,16 @@ function OrderDetail({
           Total <b>{formatMoney(order.total)}</b>
         </p>
         <p className="admin-caption">
-          {order.paymentRef
+          {order.paymentMethod === "Cash on delivery"
+            ? "Cash on delivery — collect payment on delivery."
+            : order.paymentRef
             ? "Payment reference: " + order.paymentRef
             : "Payment is awaiting server confirmation."}
         </p>
         <p>
           Status:{" "}
           {order.status === "new"
-            ? "Awaiting payment"
+            ? (order.paymentMethod === "Cash on delivery" ? "New · COD" : "Awaiting payment")
             : STATUS_LABELS[order.status]}
         </p>
         <form
