@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
-import { REVIEWS } from "../data/reviews"
 import ArtworkImage from "./ArtworkImage"
 import useModal from "../hooks/useModal"
 import { useCustomerAuth } from "../context/CustomerAuthContext"
@@ -12,15 +11,6 @@ import {
   validateReviewPhoto,
   type PhotoReview,
 } from "../api/reviews"
-const SAMPLES: PhotoReview[] = REVIEWS.filter((r) => r.wallPhoto).map((r) => ({
-  id: r.id,
-  name: r.name,
-  city: r.city,
-  rating: r.rating,
-  text: r.text,
-  photo: r.wallPhoto!,
-  sample: true,
-}))
 function ReviewLightbox({
   review,
   onClose,
@@ -84,7 +74,7 @@ export default function PhotoReviews() {
     posters.find((p) => p.id === featuredConfig.posterId && p.status !== "draft")?.id ??
     posters.find((p) => p.status !== "draft")?.id ??
     ""
-  const [reviews, setReviews] = useState<PhotoReview[]>(SAMPLES),
+  const [reviews, setReviews] = useState<PhotoReview[]>([]),
     [activeId, setActiveId] = useState<string | null>(null),
     [formOpen, setFormOpen] = useState(false)
   const [name, setName] = useState(""),
@@ -105,7 +95,7 @@ export default function PhotoReviews() {
   useEffect(() => {
     return subscribePhotoReviews(
       (rows) => {
-        const next = rows.length ? rows : SAMPLES
+        const next = rows.filter(review => !review.sample)
         setReviews(next)
         setLoadingError("")
         setActiveId((id) => next.some((row) => row.id === id) ? id : null)
@@ -186,9 +176,8 @@ export default function PhotoReviews() {
     >
       <header className="photo-reviews-heading">
         <div>
-          <p className="reviews-kicker">Your print, out in the world</p>
-          <h2 id="photo-reviews-title">Show us your wall.</h2>
-          <p>Real rooms, personal stories, and a little inspiration.</p>
+          <h2 id="photo-reviews-title">Customer photo reviews</h2>
+          <p>Photos and reviews shared by Wall Stories customers.</p>
         </div>
         <button
           className="funk-button"
@@ -201,12 +190,6 @@ export default function PhotoReviews() {
           <span aria-hidden="true">↗</span>
         </button>
       </header>
-      {reviews[0]?.sample && (
-        <p className="photo-sample">
-          Sample photos and reviews shown for inspiration. Customer submissions
-          appear after successful submission.
-        </p>
-      )}
       {loadingError && (
         <p role="status" className="photo-sample">
           {loadingError}

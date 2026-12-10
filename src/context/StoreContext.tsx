@@ -99,7 +99,7 @@ export type SentOrder = {
   status: "sent";
   address?: string;
   /** Present when the customer paid online. */
-  payment?: { id: string; method: string; status: "paid"; test?: boolean };
+  payment?: { orderId?: string; id: string; method: string; status: "paid"; test?: boolean };
 };
 
 // ─── Context shape ──────────────────────────────────────────────────────────
@@ -107,6 +107,8 @@ export type SentOrder = {
 type StoreContextValue = {
   // Catalog
   posters: Poster[];
+  catalogState: "loading" | "ready" | "error";
+  retryCatalog: () => void;
   setPosters: (next: Poster[]) => void;
 
   // Categories
@@ -126,7 +128,7 @@ type StoreContextValue = {
   cartCount: number;
   cartTotal: number;
   cartDetailed: DetailedLine[];
-  addToCart: (posterId: string, size: SizeKey, qty?: number) => void;
+  addToCart: (posterId: string, size: SizeKey, qty?: number) => boolean;
   setCartQty: (posterId: string, size: SizeKey, qty: number) => void;
   removeFromCart: (posterId: string, size: SizeKey) => void;
   clearCart: () => void;
@@ -267,16 +269,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [memberId, authLoading]);
 
-  // ── Bootstrap from the backend ───────────────────────────────────────────────
+  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "error">("loading");
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
+  const retryCatalog = useCallback(() => setCatalogAttempt(n => n + 1), []);
+  useEffect(() => {
+    let active = true;
+    setCatalogState("loading");
+    loadPosters().then(rows => {
+      if (!active) return;
+      if (rows === null) { setCatalogState("error"); return; }
+      setPostersState(normalizePosters(rows));
+      setCatalogState("ready");
+    }).catch(() => { if (active) setCatalogState("error"); });
+    return () => { active = false; };
+  }, [catalogAttempt]);
 
   useEffect(() => {
     let active = true;
-    loadPosters()
-      .then((remote) => {
-        if (active && remote !== null)
-          setPostersState(normalizePosters(remote));
-      })
-      .catch(() => {});
     loadPublishedSettings()
       .then((settings: any) => {
         if (!active || !settings) return;
@@ -329,8 +338,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // ── Cart ──────────────────────────────────────────────────────────────────
 
   const addToCart = useCallback((posterId: string, size: SizeKey, qty = 1) => {
-    if (!memberId) return requestLogin();
-    if (!Number.isInteger(qty) || qty < 1 || qty > 20) return;
+    if (!memberId) { requestLogin(); return false; }
+    if (!Number.isInteger(qty) || qty < 1 || qty > 20) return false;
     setCartLines((prev) => {
       const idx = prev.findIndex(
         (l) => l.posterId === posterId && l.size === size,
@@ -340,6 +349,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       next[idx] = { ...next[idx], qty: Math.min(20, next[idx].qty + qty) };
       return next;
     });
+    return true;
   }, [memberId]);
 
   const setCartQty = useCallback(
@@ -488,6 +498,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<StoreContextValue>(
     () => ({
       posters,
+      catalogState,
+      retryCatalog,
       setPosters,
       categories,
       setCategories,
@@ -517,6 +529,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       posters,
+      catalogState,
+      retryCatalog,
       setPosters,
       categories,
       setCategories,

@@ -1,3 +1,4 @@
+import { Link } from "react-router"
 import { makeOrderReference } from "../api/orderRef"
 import useModal from "../hooks/useModal"
 import { useEffect, useRef, useState } from "react"
@@ -81,6 +82,7 @@ function Field({
   type?: string
   textarea?: boolean
 }) {
+  const autofill: Record<string, string> = { "cp-name": "name", "cp-city": "address-level2", "cp-pincode": "postal-code", "cp-phone": "tel-national", "cp-email": "email", "cp-address": "street-address" }
   const cls = `mt-1.5 w-full rounded-[10px] border px-3.5 py-2.5 text-[14px] text-ink placeholder:text-ink-soft/50 transition focus:outline-none ${
     error
       ? "border-danger bg-danger-soft focus:border-danger"
@@ -93,9 +95,9 @@ function Field({
         {required && <span className="text-magenta" aria-hidden="true">*</span>}
       </label>
       {textarea ? (
-        <textarea aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} maxLength={id === "cp-note" ? 1000 : 500} id={id} rows={2} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
+        <textarea autoComplete={autofill[id]} aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} maxLength={id === "cp-note" ? 1000 : 500} id={id} rows={2} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
       ) : (
-        <input aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} maxLength={id === "cp-name" || id === "cp-city" ? 100 : id === "cp-email" ? 254 : id === "cp-phone" ? 10 : 6} id={id} type={type} inputMode={type === "tel" ? "numeric" : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={cls} />
+        <input autoComplete={autofill[id]} aria-invalid={!!error} aria-describedby={error ? id+"-error" : undefined} maxLength={id === "cp-name" || id === "cp-city" ? 100 : id === "cp-email" ? 254 : id === "cp-phone" ? 10 : 6} id={id} type={type} inputMode={id === "cp-pincode" ? "numeric" : type === "tel" ? "tel" : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={cls} />
       )}
       {error && <p id={id+"-error"} role="alert" className="mt-1 text-[11px] text-danger">{error}</p>}
     </div>
@@ -164,7 +166,7 @@ const NEXT_STEPS = [
   {
     step: "01",
     title: "Seller reviews your list",
-    body: "You'll get a reply in the chat within a few hours — usually faster.",
+    body: "The shop will confirm availability and delivery details in your conversation.",
   },
   {
     step: "02",
@@ -173,8 +175,8 @@ const NEXT_STEPS = [
   },
   {
     step: "03",
-    title: "Printed and shipped in 1–2 days",
-    body: "Rolled in a protective sleeve, sent via tracked courier. Arrives in 4–6 days.",
+    title: "Printing and dispatch",
+    body: "The shop will share the courier details in your conversation.",
   },
 ]
 
@@ -186,12 +188,12 @@ const PAID_STEPS = [
   },
   {
     step: "02",
-    title: "Printed and shipped in 1–2 days",
+    title: "Printing and dispatch",
     body: "Rolled in a protective sleeve and sent via tracked courier.",
   },
   {
     step: "03",
-    title: "Arrives in 4–6 days",
+    title: "Courier delivery",
     body: "Questions? Quote your order reference when you message us.",
   },
 ]
@@ -216,7 +218,7 @@ function ConfirmationView({
         <div className="mb-8 rounded-[14px] border border-hairline bg-ground-soft p-5 text-center">
           <p className="text-[11px] tracking-[0.2em] text-magenta uppercase">Order reference</p>
           <p
-            className="mt-1 tracking-[0.06em] text-[28px] text-ink"
+            className="mt-1 break-all font-mono text-base text-ink"
             style={{ fontFamily: "var(--font-display)", fontWeight: 700 }}
           >
             {order.ref}
@@ -253,6 +255,7 @@ function ConfirmationView({
           {copyStatus&&<p role="status">{copyStatus}</p>}
           <p>Your selection is saved. Sharing prepares a message; the seller confirms the order in chat.</p>
         </div>}
+        {order.payment?.orderId && !order.payment.test && <Link className="shop-primary mb-6" onClick={onClose} to={`/track/${encodeURIComponent(order.payment.orderId)}`}>Track this order →</Link>}
         {/* 3 steps */}
         <p className="mb-4 text-[11px] font-semibold tracking-[0.18em] text-ink-soft uppercase">What happens next</p>
         <div className="space-y-4">
@@ -364,6 +367,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
 
   // Delhivery shipping quote, fetched once a full pincode is entered
   const [quote, setQuote] = useState<ShippingQuote | null>(null)
+  const [quoteAttempt, setQuoteAttempt] = useState(0)
   const [quoteStatus, setQuoteStatus] = useState<"idle" | "loading" | "ready" | "error">("idle")
   const pincodeValid = /^[1-9]\d{5}$/.test(pincode)
 
@@ -376,7 +380,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
       .then((q) => { if (active) { setQuote(q); setQuoteStatus("ready") } })
       .catch(() => { if (active) setQuoteStatus("error") })
     return () => { active = false }
-  }, [open, pincode, pincodeValid, count, total])
+  }, [open, pincode, pincodeValid, count, total, quoteAttempt])
 
   // Reset confirmation when panel is closed and re-opened
   useEffect(() => {
@@ -533,10 +537,11 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
 
       const o: SentOrder = {
         ...snapshot,
-        ref,
+        ref: proof.backendOrderId || ref,
+        total: paymentOrder.amountPaise / 100,
         phone: digits,
         address: address.trim(),
-        payment: { id: proof.paymentId, method: testPayment ? "Razorpay test" : "Razorpay", status: "paid", test: testPayment },
+        payment: { orderId: proof.backendOrderId, id: proof.paymentId, method: testPayment ? "Razorpay test" : "Razorpay", status: "paid", test: testPayment },
       }
       addSentOrder(o)
       clearCart()
@@ -563,13 +568,13 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label="Your selection"
-        className="animate-slide-in relative flex h-full w-full max-w-[460px] flex-col bg-ground shadow-[-20px_0_60px_-30px_rgba(8,2,14,0.7)]"
+        className="shop-cart-sheet animate-slide-in relative flex h-full w-full max-w-[460px] flex-col bg-ground shadow-[-20px_0_60px_-30px_rgba(8,2,14,0.7)]"
       >
         {/* Header */}
         <header className="flex items-baseline justify-between border-b border-hairline px-6 py-5">
           <div>
             <h2 className="font-display font-semibold tracking-[-0.02em] text-[22px] leading-none text-ink">
-              {sentOrder ? (sentOrder.payment ? "Order placed" : "Order prepared") : "Your selection"}
+              {sentOrder ? (sentOrder.payment ? "Order placed" : "Order prepared") : "Your cart"}
             </h2>
             <p className="mt-1.5 text-[12px] text-ink-soft">
               {sentOrder
@@ -597,7 +602,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
           <EmptyState onClose={onClose} />
         ) : (
           <>
-            <div className="rail flex-1 overflow-y-auto px-6">
+            <div className="shop-cart-fields rail flex-1 overflow-y-auto px-6">
               {/* Line items */}
               <ul className="divide-y divide-hairline">
                 {lines.map((line) => (
@@ -677,7 +682,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
             </div>
 
             {/* Footer */}
-            <footer className="shrink-0 max-h-[55dvh] overflow-y-auto border-t border-hairline bg-ground px-6 py-5">
+            <footer className="shop-cart-checkout shrink-0 max-h-[55dvh] overflow-y-auto border-t border-hairline bg-ground px-6 py-5">
               {/* Total row */}
               <div className="flex items-baseline justify-between">
                 <span className="text-[12px] tracking-[0.14em] text-ink-soft uppercase">
@@ -702,8 +707,11 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
                   ? "Sorry, we can't deliver to this pincode yet"
                   : quoteReady
                   ? `${shippingFee === 0 ? "Free shipping" : "Shipping " + formatMoney(shippingFee)} · subtotal ${formatMoney(total)}${quote!.estimatedDays ? ` · ~${quote!.estimatedDays} days` : ""}`
-                  : "Shipping will be confirmed at checkout"}
+                  : "Shipping estimate unavailable. Retry or ask the shop in chat."}
               </p>
+
+              {quoteStatus === "error" && <button type="button" className="order-link" onClick={() => setQuoteAttempt(n => n + 1)}>Retry shipping estimate</button>}
+              <div className="cart-support"><Link to="/shipping" onClick={onClose}>Shipping &amp; returns</Link><Link to="/contact" onClick={onClose}>Contact the shop</Link></div>
 
               {/* Actions (shown once a deliverable pincode is entered) */}
               {canOrder && (
@@ -719,7 +727,7 @@ export default function CartPanel({ open, onClose, onToast }: Props) {
                     <button
                       type="button"
                       onClick={handlePay}
-                      disabled={paying}
+                      disabled={paying || !paymentsEnabled || !quoteReady || unserviceable}
                       aria-describedby={!paymentsEnabled ? "cp-payment-availability" : undefined}
                       className="flex min-h-[50px] items-center justify-center gap-2 rounded-full bg-[var(--color-ink)] px-6 text-[14px] font-medium tracking-wide text-[var(--color-ground)] shadow-[0_10px_24px_-12px_rgba(8,2,14,0.8)] transition hover:opacity-90 active:scale-[0.985] disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-magenta)]"
                     >

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useLocation, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
 import { loadMyOrder, loadMyOrders, type MyOrder } from "../api/account"
 import AnnouncementBar from "../components/AnnouncementBar"
 import ArtworkImage from "../components/ArtworkImage"
@@ -69,30 +69,71 @@ function OrderHistory() {
   </section>
 }
 
+const stages = ["Placed", "Confirmed", "Shipped", "Delivered"]
+const stageByStatus: Record<string, number> = { PENDING: 0, PAID: 0, CONFIRMED: 1, SHIPPED: 2, DELIVERED: 3 }
+const statusNote: Record<string, string> = {
+  PAYMENT_PENDING: "Awaiting payment confirmation.",
+  PAYMENT_FAILED: "Payment failed. Contact the shop if your account was charged.",
+  CANCELLED: "This order was cancelled.",
+  REFUNDED: "This order is marked as refunded.",
+}
+
+function OrderProgress({ status }: { status: string }) {
+  const active = stageByStatus[status]
+  if (active === undefined) return <p className="tracking-note">{statusNote[status] || statusLabel(status)}</p>
+  return <ol className="tracking-steps" aria-label="Delivery progress">
+    {stages.map((stage, index) => <li key={stage} data-state={index < active ? "done" : index === active ? "current" : "future"} aria-current={index === active ? "step" : undefined}>
+      <span className="tracking-dot" aria-hidden="true">{index < active ? "✓" : ""}</span>
+      <span>{stage}</span>
+    </li>)}
+  </ol>
+}
+
+function OrderLookup() {
+  const navigate = useNavigate()
+  const [value, setValue] = useState("")
+  const [invalid, setInvalid] = useState(false)
+  return <form className="order-card tracking-lookup" onSubmit={event => {
+    event.preventDefault()
+    const id = value.trim().toLowerCase()
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) { setInvalid(true); return }
+    navigate("/track/" + id)
+  }}>
+    <label htmlFor="tracking-order-id">Track using your full order ID</label>
+    <p id="tracking-id-hint">Paste the ID from your website receipt, or choose an order below.</p>
+    <div><input id="tracking-order-id" value={value} onChange={e => { setValue(e.target.value); setInvalid(false) }} autoComplete="off" spellCheck={false} aria-invalid={invalid} aria-describedby={invalid ? "tracking-id-error" : "tracking-id-hint"} /><button className="order-button">Track order</button></div>
+    {invalid && <p id="tracking-id-error" role="alert">Enter the full order ID, including its four hyphens.</p>}
+  </form>
+}
+
 function OrderDetail({ id }: { id: string }) {
   const [order, setOrder] = useState<MyOrder | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   useEffect(() => {
     let active = true
     loadMyOrder(id).then(result => { if (active) setOrder(result) })
       .catch(() => { if (active) setFailed(true) })
+      .finally(() => { if (active) setRefreshing(false) })
     return () => { active = false }
   }, [id, attempt])
-  if (failed) return <div className="order-card"><p role="alert">We couldn’t open this order. Check your account or try again.</p><button className="order-link" onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>Try again</button></div>
+  if (failed && !order) return <div className="order-card"><p role="alert">We couldn’t open this order. Check your account or try again.</p><button className="order-link" onClick={() => { setFailed(false); setAttempt(n => n + 1) }}>Try again</button></div>
   if (!order) return <p className="order-card" role="status">Loading order details…</p>
 
   const closed = ["CANCELLED", "REFUNDED", "PAYMENT_FAILED"].includes(order.status)
   const delhivery = order.shippingProvider?.trim().toUpperCase() === "DELHIVERY"
   return <article className="order-card order-detail">
-    <OrderLabel order={order} />
+    <div className="tracking-title"><OrderLabel order={order} /><button className="order-link" disabled={refreshing} onClick={() => { setFailed(false); setRefreshing(true); setAttempt(n => n + 1) }}>{refreshing ? "Refreshing…" : "Refresh status"}</button></div>
+    {failed && <p role="alert">Couldn’t refresh. Showing the last order status.</p>}
+    <OrderProgress status={order.status} />
     <section aria-label="Shipment" className="order-shipment">
       <TruckIcon className="h-6 w-6 shrink-0" />
       <div><h3>Shipment tracking</h3>
         {order.trackingNumber ? <>
           <p>{order.shippingProvider || "Courier"} · Waybill <strong>{order.trackingNumber}</strong></p>
           {delhivery && <a className="order-link" href={`https://www.delhivery.com/tracking?waybill=${encodeURIComponent(order.trackingNumber)}`} target="_blank" rel="noopener noreferrer">Track with Delhivery ↗</a>}
-        </> : <p>{closed || order.status === "DELIVERED" ? "No courier tracking number is recorded for this order." : "Your courier tracking number will appear here once the shop books your shipment."}</p>}
+        </> : <p>{closed || order.status === "DELIVERED" ? "No courier tracking number is recorded for this order." : "Your waybill will appear when the shop records the shipment."}</p>}
       </div>
     </section>
     <h3>Order items</h3>
@@ -122,12 +163,12 @@ export default function MyOrdersPage() {
       <Link to={orderId ? "/my-orders" : "/"} className="order-back">← {orderId ? "My Orders" : "Back to shop"}</Link>
       <header className="orders-heading">
         <div><h1>{heading}</h1><p>{tracking ? orderId ? "Order details and courier updates." : "Choose a website order to see its delivery status." : "Your prints, purchase details and delivery updates."}</p></div>
-        <span className="orders-stamp" aria-hidden="true"><TruckIcon className="h-9 w-9" /></span>
+
       </header>
       {loading ? <p className="order-card" role="status">Checking your account…</p> : !member ? <section className="order-card">
         <h2>Sign in to view your orders</h2><p>Use the account you placed your order with.</p>
         <Link className="order-button" to={`/account?returnTo=${encodeURIComponent(pathname)}`}>Sign in →</Link>
-      </section> : orderId ? <OrderDetail key={member.id + orderId} id={orderId} /> : <OrderHistory key={member.id} />}
+      </section> : orderId ? <OrderDetail key={member.id + orderId} id={orderId} /> : <>{tracking && <OrderLookup />}<OrderHistory key={member.id} /></>}
       <aside className="order-support"><div><h2>Ordered through chat?</h2><p>Share your order reference in your original WhatsApp or Instagram conversation.</p></div><Link className="order-link" to="/contact">Contact the shop ↗</Link></aside>
     </main>
     <Footer />

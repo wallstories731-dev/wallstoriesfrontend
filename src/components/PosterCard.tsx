@@ -39,7 +39,7 @@ function SizePicker({ poster, onClose }: SizePickerProps) {
   }, [onClose])
 
   const handlePick = (size: SizeKey) => {
-    addToCart(poster.id, size, 1)
+    if (!addToCart(poster.id, size, 1)) return
     setAdded(size)
     setTimeout(onClose, 900)
   }
@@ -93,7 +93,7 @@ export default function PosterCard({ poster, onOpen, index }: Props) {
   const { qtyOf, toggleWishlist, isWishlisted, addToCart } = useStore()
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const from = priceFor(poster, poster.sizes[0])
+  const from = Math.min(...poster.sizes.map(size => priceFor(poster, size)))
   const totalQty = poster.sizes.reduce((n, s) => n + qtyOf(poster.id, s), 0)
   const wishlisted = isWishlisted(poster.id)
 
@@ -143,7 +143,7 @@ export default function PosterCard({ poster, onOpen, index }: Props) {
           onClick={(e) => { e.stopPropagation(); toggleWishlist(poster.id) }}
           aria-label={wishlisted ? `Remove ${poster.title} from wishlist` : `Add ${poster.title} to wishlist`}
           aria-pressed={wishlisted}
-          className={`absolute bottom-4 right-4 flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${
+          className={`absolute bottom-4 right-4 flex h-11 w-11 items-center justify-center rounded-full transition-all duration-200 ${
             wishlisted
               ? "bg-magenta text-ground shadow-sm"
               : "bg-ground/90 text-ink-soft opacity-100 backdrop-blur-sm hover:bg-magenta hover:text-ground"
@@ -154,15 +154,14 @@ export default function PosterCard({ poster, onOpen, index }: Props) {
       </div>
 
       {/* ── Card footer ───────────────────────────────────────────── */}
-      <div className="relative mt-2 flex items-start justify-between gap-2 sm:mt-3 sm:gap-3">
+      <div className="shop-card-info relative mt-2 flex items-start justify-between gap-2 sm:mt-3 sm:gap-3">
         <button
           type="button"
           onClick={onOpen}
-          className="min-w-0 text-left focus-visible:outline-none"
-          tabIndex={-1}
-          aria-hidden="true"
+          className="min-w-0 text-left focus-visible:outline-magenta"
+          aria-label={`See sizes and details for ${poster.title}`}
         >
-          <h3 className="truncate font-display font-semibold tracking-[-0.02em] text-[14px] leading-tight text-ink sm:text-[17px]">
+          <h3 className="break-words font-display font-semibold tracking-[-0.02em] text-[14px] leading-tight text-ink sm:text-[17px]">
             {poster.title}
           </h3>
           <p className="mt-0.5 text-[10px] tracking-[0.12em] text-ink-soft uppercase sm:mt-1 sm:text-[11px]">
@@ -192,6 +191,7 @@ export default function PosterCard({ poster, onOpen, index }: Props) {
                 : "border-hairline text-ink-soft hover:border-magenta hover:bg-magenta hover:text-ground active:scale-90"
             }`}
           >
+            <span className="shop-size-label">{poster.sizes.length > 1 ? "Choose size" : "Add to cart"}</span>
             {totalQty > 0 ? (
               <CheckIcon key="on" className="h-4 w-4 animate-pop" />
             ) : (

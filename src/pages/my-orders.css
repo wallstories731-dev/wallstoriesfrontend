@@ -23,11 +23,6 @@
 .orders-page p { line-height: 1.55; }
 .orders-heading p, .order-card p, .order-support p { color: var(--color-ink-soft); }
 .orders-heading p { margin-top: .6rem; }
-.orders-stamp {
-  display: grid; place-items: center; width: 72px; height: 72px; flex: none;
-  color: #2d183f; background: var(--color-yellow); border: 2px solid #2d183f;
-  border-radius: 22%; box-shadow: 3px 3px 0 #2d183f; transform: rotate(7deg);
-}
 .order-card, .order-support {
   padding: clamp(18px, 3.5vw, 30px);
   border: 1px solid var(--color-hairline);
@@ -61,8 +56,6 @@
 .order-support h2 { font-size: 1.05rem; }
 .order-support a { flex: none; }
 @media (max-width: 540px) {
-  .orders-stamp { width: 49px; height: 49px; }
-  .orders-stamp svg { width: 27px; }
   .order-support { display: block; }
   .order-summary { align-items: start; flex-direction: column; }
   .order-summary-action { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -72,3 +65,20 @@
 .order-summary-info { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .order-cover { width: clamp(50px, 9vw, 76px); aspect-ratio: 5 / 7; object-fit: cover; border-radius: 5px; }
 .order-print-name { margin-top: .3rem; font-size: .875rem; }
+
+.tracking-lookup { margin-bottom:1rem; background:var(--color-ground-soft); }
+.tracking-lookup label { display:block; font-weight:600; }
+.tracking-lookup p { font-size:.875rem; margin:.3rem 0 .7rem; }
+.tracking-lookup > div { display:flex; flex-wrap:wrap; gap:.65rem; }
+.tracking-lookup input { flex:1 1 190px; border-radius:7px; border:1px solid var(--color-hairline); padding:.65rem; background:var(--color-ground); }
+.tracking-lookup .order-button { margin:0; border-radius:7px; }
+.tracking-title { display:flex; align-items:start; justify-content:space-between; gap:.8rem; flex-wrap:wrap; }
+.tracking-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:1.5rem 0; list-style:none; }
+.tracking-steps li { position:relative; display:grid; justify-items:center; gap:.5rem; text-align:center; font-size:clamp(.69rem,2vw,.875rem); }
+.tracking-steps li::before { content:""; position:absolute; top:9px; left:-50%; width:100%; height:2px; background:var(--color-hairline); }
+.tracking-steps li:first-child::before { display:none; }
+.tracking-steps li[data-state=done]::before,.tracking-steps li[data-state=current]::before { background:var(--color-purple); }
+.tracking-dot { position:relative; display:grid; place-items:center; width:20px; height:20px; border:2px solid var(--color-hairline); border-radius:50%; background:var(--color-ground); line-height:1; }
+[data-state=done] .tracking-dot, [data-state=current] .tracking-dot { background:var(--color-purple); color:white; border-color:var(--color-purple); }
+[data-state=current] .tracking-dot { box-shadow:0 0 0 3px var(--color-ground), 0 0 0 4px var(--color-purple); }
+.tracking-note { padding:.9rem 0 0; font-weight:600; }

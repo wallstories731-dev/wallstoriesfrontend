@@ -1,8 +1,9 @@
+import DeliveryCheck from "./DeliveryCheck"
 import ArtworkImage from "./ArtworkImage"
 import useModal from "../hooks/useModal"
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
-import { estimateDelivery, formatMoney, instagramDmUrl, priceFor, SIZE_DIMS, type Poster, type SizeKey } from "../data/shop"
+import { formatMoney, instagramDmUrl, priceFor, SIZE_DIMS, type Poster, type SizeKey } from "../data/shop"
 import { useStore } from "../context/StoreContext"
 import { CheckIcon, CloseIcon, MinusIcon, PlusIcon, ChevronIcon, ExternalLinkIcon } from "./icons"
 
@@ -18,8 +19,6 @@ export default function PosterDetail({ poster, onAdd, onSetQty, onClose }: Props
   const [size, setSize] = useState<SizeKey>(poster.sizes[0])
   const [qty, setQty] = useState(1)
   const [imgIndex, setImgIndex] = useState(0)
-  const [pincode, setPincode] = useState("")
-  const deliveryEst = estimateDelivery(pincode)
 
   const inCart = qtyOf(poster.id, size)
   const unit = priceFor(poster, size)
@@ -74,7 +73,7 @@ export default function PosterDetail({ poster, onAdd, onSetQty, onClose }: Props
         role="dialog"
         aria-modal="true"
         aria-label={poster.title}
-        className="animate-rise rail relative max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-t-[24px] bg-ground shadow-[0_-10px_60px_rgba(8,2,14,0.3)] sm:rounded-[16px] sm:shadow-[0_30px_80px_-30px_rgba(8,2,14,0.55)]"
+        className="shop-product-sheet animate-rise rail relative max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-t-[24px] bg-ground shadow-[0_-10px_60px_rgba(8,2,14,0.3)] sm:rounded-[16px] sm:shadow-[0_30px_80px_-30px_rgba(8,2,14,0.55)]"
       >
         {/* Mobile drag handle */}
         <div className="flex justify-center pt-3 pb-1 sm:hidden">
@@ -200,30 +199,7 @@ export default function PosterDetail({ poster, onAdd, onSetQty, onClose }: Props
               </div>
             </fieldset>
 
-            {/* Pincode delivery estimate */}
-            <div>
-              <p className="text-[11px] tracking-[0.18em] text-[var(--color-ink-soft)] uppercase">Delivery estimate</p>
-              <div className="mt-2 flex gap-2">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  aria-label="Delivery pincode"
-                  placeholder="Enter 6-digit pincode"
-                  className="flex-1 rounded-[8px] border border-[var(--color-hairline)] bg-[var(--color-ground-soft)] px-3.5 py-2 text-[13px] text-[var(--color-ink)] placeholder:text-[var(--color-ink-soft)]/50 transition focus:border-[var(--color-magenta)] focus:outline-none"
-                />
-              </div>
-              {deliveryEst ? (
-                <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[var(--color-success)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-success)] shrink-0" />
-                  Estimated delivery: {deliveryEst}
-                </p>
-              ) : pincode.length === 6 ? (
-                <p className="mt-1.5 text-[12px] text-[var(--color-ink-soft)]">Contact us for delivery timeline to this area.</p>
-              ) : null}
-            </div>
+            <DeliveryCheck quantity={qty} subtotal={unit * qty} />
 
             <div className="flex items-end justify-between gap-4">
               <div>

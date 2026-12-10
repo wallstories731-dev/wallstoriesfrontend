@@ -23,9 +23,11 @@ export async function quoteShipping(pincode: string, quantity: number, subtotal:
     return { serviceable: false, fee: 0, freeShipping: false, estimatedDays: 0 }
   }
   if (!rate.success || !rate.data) throw new Error(rate.message || "Could not calculate shipping.")
+  const fee = rate.data.shippingFee
+  if (typeof fee !== "number" || !Number.isFinite(fee) || fee < 0) throw new Error("Shipping fee is unavailable.")
   return {
     serviceable: true,
-    fee: Number(rate.data.shippingFee) || 0,
+    fee,
     freeShipping: !!rate.data.freeShipping,
     estimatedDays: Number(check.data.estimatedDays) || 0,
   }

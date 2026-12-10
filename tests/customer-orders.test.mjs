@@ -3,9 +3,10 @@ import assert from "node:assert/strict"
 import { JSDOM } from "jsdom"
 
 const dom = new JSDOM("<html><body></body></html>", { url: "https://shop.example/" })
-for (const key of ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event", "MutationObserver", "localStorage", "sessionStorage"]) {
+for (const key of ["window", "document", "navigator", "HTMLElement", "Element", "Node", "Event", "MutationObserver", "FormData", "localStorage", "sessionStorage"]) {
   Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true })
 }
+globalThis.getComputedStyle = dom.window.getComputedStyle.bind(dom.window)
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 window.scrollTo = () => {}
 HTMLElement.prototype.scrollIntoView = () => {}
@@ -66,4 +67,55 @@ test("retries a failed request and shows a useful empty state", async t => {
   const retry = await screen.findByRole("button", { name: "Try again" })
   await React.act(async () => { fireEvent.click(retry) })
   await waitFor(() => assert.ok(screen.getByText("No orders yet")))
+})
+
+test("tracking validates receipt IDs, opens an owned order, and refreshes its status", async t => {
+  let reads = 0
+  t.mock.method(client, "getUser", () => ({ sub: "customer", email: "buyer@example.test" }))
+  t.mock.method(client, "request", async path => {
+    if (path === "/api/order?orderID=" + order.orderId) {
+      return ok({ ...order, status: reads++ === 0 ? "SHIPPED" : "DELIVERED", orderItems: [] })
+    }
+    return ok([])
+  })
+  await mount("/track")
+  const input = await screen.findByLabelText("Track using your full order ID")
+  fireEvent.change(input, { target: { value: "#bad" } })
+  fireEvent.click(screen.getByRole("button", { name: "Track order" }))
+  assert.ok(await screen.findByRole("alert"))
+  assert.equal(reads, 0)
+  fireEvent.change(input, { target: { value: order.orderId.toUpperCase() } })
+  await React.act(async () => fireEvent.click(screen.getByRole("button", { name: "Track order" })))
+  const progress = await screen.findByRole("list", { name: "Delivery progress" })
+  assert.match(progress.querySelector('[aria-current="step"]').textContent, /Shipped/)
+  await React.act(async () => fireEvent.click(screen.getByRole("button", { name: "Refresh status" })))
+  assert.match(progress.querySelector('[aria-current="step"]').textContent, /Delivered/)
+})
+
+test("catalogue failures offer retry and recover to an empty catalogue", async t => {
+  t.mock.method(client, "getUser", () => null)
+  let tries = 0
+  t.mock.method(client, "request", async path => {
+    if (path.startsWith("/api/product?") && tries++ === 0) return { success:false, message:"offline", data:null }
+    return ok([])
+  })
+  await mount("/")
+  const retry = await screen.findByRole("button", { name: "Retry collection" })
+  assert.ok(screen.getByRole("link", { name: "Create a custom poster" }))
+  await React.act(async () => fireEvent.click(retry))
+  assert.ok(await screen.findByText("No prints are available right now."))
+})
+
+test("mobile menu reaches My Orders and closes after navigation", async t => {
+  t.mock.method(client, "getUser", () => null)
+  t.mock.method(client, "request", async () => ok([]))
+  await mount("/")
+  const menu = screen.getByRole("button", { name: "Open menu" })
+  await React.act(async () => fireEvent.click(menu))
+  const drawer = await screen.findByRole("dialog")
+  const orders = Array.from(drawer.querySelectorAll("a")).find(link => link.getAttribute("href") === "/my-orders")
+  assert.ok(orders)
+  await React.act(async () => fireEvent.click(orders))
+  assert.ok(await screen.findByRole("heading", { name: "Sign in to view your orders" }))
+  assert.equal(screen.queryByRole("dialog"), null)
 })

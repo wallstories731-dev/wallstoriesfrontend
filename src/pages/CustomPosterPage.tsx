@@ -138,12 +138,9 @@ export default function CustomPosterPage() {
       <AnnouncementBar />
       <SiteNav cartCount={cartCount} bumped={false} onOpenCart={() => {}} />
 
-      <main className="mx-auto max-w-[1240px] px-4 py-12 sm:px-8 sm:py-16">
+      <main className="custom-order-page mx-auto max-w-[1240px] px-4 py-7 sm:px-8 sm:py-16">
         {/* Header */}
-        <div className="mb-12 text-center">
-          <p className="text-[11px] tracking-[0.28em] uppercase" style={{ color: "var(--color-magenta)", fontFamily: "var(--font-display)" }}>
-            Bring your own
-          </p>
+        <div className="mb-6 text-center sm:mb-10">
           <h1 className="mt-3 text-[32px] font-semibold tracking-[-0.03em] sm:text-[48px]" style={{ color: "var(--color-ink)", fontFamily: "var(--font-display)" }}>
             Custom Poster
           </h1>
@@ -153,24 +150,11 @@ export default function CustomPosterPage() {
         </div>
 
         {/* Step indicators */}
-        <div className="mb-10 flex items-center justify-center gap-0">
-          {([1, 2, 3] as const).map((n) => (
-            <div key={n} className="flex items-center">
-              <div
-                className="flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-semibold transition"
-                style={{
-                  background: step >= n ? "var(--color-magenta)" : "var(--color-ground-soft)",
-                  color: step >= n ? "var(--color-ground)" : "var(--color-ink-soft)",
-                }}
-              >
-                {n}
-              </div>
-              {n < 3 && (
-                <div className="h-px w-12" style={{ background: step > n ? "var(--color-magenta)" : "var(--color-hairline)" }} />
-              )}
-            </div>
-          ))}
-        </div>
+        <ol aria-label="Custom poster steps" className="custom-steps">
+          {["Artwork", "Size & finish", "Details"].map((name, index) => <li key={name} aria-current={step === index + 1 ? "step" : undefined}>
+            <span aria-hidden="true">{index + 1}</span>{name}
+          </li>)}
+        </ol>
 
         <div className="mx-auto max-w-[840px]">
           {sent ? (
@@ -424,12 +408,12 @@ export default function CustomPosterPage() {
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-semibold tracking-[0.12em] uppercase" style={{ color: "var(--color-ink-soft)" }} htmlFor="custom-name">Your name *</label>
-                <input id="custom-name" maxLength={100} required value={name} onChange={(e) => setName(e.target.value)} placeholder="Priya Sharma" className={fieldCls} style={fieldStyle} />
+                <input id="custom-name" autoComplete="name" maxLength={100} required value={name} onChange={(e) => setName(e.target.value)} placeholder="Priya Sharma" className={fieldCls} style={fieldStyle} />
               </div>
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-semibold tracking-[0.12em] uppercase" style={{ color: "var(--color-ink-soft)" }} htmlFor="custom-phone">Phone number *</label>
-                <input id="custom-phone" maxLength={20} required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className={fieldCls} style={fieldStyle} />
+                <input id="custom-phone" autoComplete="tel" maxLength={20} required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className={fieldCls} style={fieldStyle} />
               </div>
 
               <div>

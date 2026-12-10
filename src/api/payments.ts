@@ -112,6 +112,7 @@ export async function createPaymentOrder(req: PaymentRequest): Promise<PaymentOr
   if (!/^order_[a-zA-Z0-9]+$/.test(data.razorpayOrderId) || 
       !Number.isSafeInteger(data.amount) || 
       data.amount <= 0 || 
+      typeof data.orderId !== "string" || !data.orderId.trim() ||
       data.currency !== "INR" || 
       typeof data.keyId !== "string") {
     throw new Error("Invalid payment response.")
@@ -120,7 +121,7 @@ export async function createPaymentOrder(req: PaymentRequest): Promise<PaymentOr
   return { 
     mode: "razorpay", 
     orderId: data.razorpayOrderId, 
-    backendOrderId: typeof data.orderId === "string" ? data.orderId : undefined,
+    backendOrderId: data.orderId,
     amountPaise: data.amount, 
     currency: data.currency, 
     keyId: data.keyId 

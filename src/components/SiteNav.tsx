@@ -144,20 +144,21 @@ export default function SiteNav({
       )}
       {/* ── Desktop nav row ─────────────────────────────────────────── */}
       <nav className="hidden border-b border-[var(--color-hairline)]/60 bg-[var(--color-ground)]/95 backdrop-blur-md md:block">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-6 px-8 py-2.5">
+        <div className="shop-desktop-nav mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-5 gap-y-1 px-8 py-2.5">
+          {mobileOpen === undefined && <Link to="/" aria-label="Wall Stories home"><Logo className="h-10 w-14" /></Link>}
           {/* Primary nav links */}
           <NavLink label="Shop" href="/#catalogue" />
           <NavLink label="Categories" href="/categories" />
-          <NavLink label="Help" href="/help" />
+          <NavLink label="Track order" href="/track" />
           <NavLink label="Gallery Sets" href="/gallery-sets" />
           <NavLink label="Custom Poster" href="/custom-poster" />
           <NavLink label="My Orders" href="/my-orders" />
-          <NavLink label="About" href="/about" />
+          <NavLink label="Help" href="/help" />
 
           <div className="ml-auto flex items-center gap-2">
   
 
-            <button
+            {mobileOpen === undefined && <button
               type="button"
               onClick={openCart}
               aria-label={`Open selection, ${cartCount} items`}
@@ -165,7 +166,7 @@ export default function SiteNav({
             >
               <CartIcon className="h-5 w-5" />
               <span>{cartCount}</span>
-            </button>
+            </button>}
             <Link to="/account" className="nav-account-link">
               {member ? "My account" : "Login"}
             </Link>

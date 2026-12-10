@@ -73,12 +73,12 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 };
 
 export const DEFAULT_COPY: Record<string, string> = {
-  heroKicker: "Art for your everyday",
-  heroTitle: "Good walls.",
-  heroHighlight: "Great vibes.",
+  heroKicker: "Made-to-order art prints",
+  heroTitle: "Art for",
+  heroHighlight: "your walls.",
   heroIntro:
-    "Your room called. It wants a personality.\nPick your wall colour. See your print come to life.",
-  heroCta: "Find your print",
+    "Explore the poster collection or turn your own artwork into a print on 300 GSM matte paper.",
+  heroCta: "Shop prints",
   footerDescription:
     "Handpicked posters, printed to order on 300 GSM matte art paper. Ships across India.",
   aboutTitle: "Prints worth looking at — made with care.",
@@ -91,5 +91,5 @@ export const DEFAULT_COPY: Record<string, string> = {
   returnsIntro: "",
   privacyIntro: "",
   helpIntro: "",
-  catalogTitle: "Pick your personality",
+  catalogTitle: "Shop the collection",
 };

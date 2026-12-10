@@ -1,3 +1,4 @@
+import DeliveryCheck from "../components/DeliveryCheck";
 import { loadAdminSettings } from "../api/settings";
 import useModal from "../hooks/useModal";
 import ArtworkImage from "../components/ArtworkImage";
@@ -8,7 +9,6 @@ import {
   formatMoney,
   priceFor,
   getPosterGallery,
-  estimateDelivery,
   SIZE_DIMS,
   type SizeKey,
   type Poster,
@@ -28,7 +28,6 @@ import {
   WhatsAppIcon,
   CopyIcon,
   ArrowLeftIcon,
-  MapPinIcon,
   RulerIcon,
   InstagramIcon,
 } from "../components/icons";
@@ -369,74 +368,6 @@ function Accordion({
   );
 }
 
-// ─── Pincode checker ──────────────────────────────────────────────────────────
-
-function PincodeChecker() {
-  const [pin, setPin] = useState("");
-  const [status, setStatus] = useState<
-    "idle" | "checking" | "found" | "invalid"
-  >("idle");
-  const [estimate, setEstimate] = useState<string | null>(null);
-
-  const check = () => {
-    if (!/^\d{6}$/.test(pin)) {
-      setStatus("invalid");
-      return;
-    }
-    setStatus("checking");
-    setTimeout(() => {
-      const result = estimateDelivery(pin);
-      setEstimate(result);
-      setStatus("found");
-    }, 700);
-  };
-
-  return (
-    <div className="rounded-[12px] border border-hairline bg-ground-soft/60 p-4">
-      <label className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.16em] text-ink-soft uppercase">
-        <MapPinIcon className="h-3.5 w-3.5 text-magenta/70" />
-        Check delivery to your pincode
-      </label>
-      <div className="flex gap-2">
-        <input
-          type="text"
-          inputMode="numeric"
-          maxLength={6}
-          value={pin}
-          onChange={(e) => {
-            setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
-            if (status !== "idle") setStatus("idle");
-          }}
-          placeholder="e.g. 400001"
-          aria-label="Enter 6-digit pincode"
-          className="flex-1 rounded-[8px] border border-hairline bg-ground px-3 py-2 text-[13px] text-ink placeholder:text-ink-soft/50 transition focus:border-magenta focus:outline-none"
-        />
-        <button
-          type="button"
-          onClick={check}
-          disabled={status === "checking"}
-          className="flex min-h-[40px] items-center gap-1.5 rounded-[8px] bg-ink px-4 text-[13px] font-medium text-ground transition hover:bg-magenta disabled:opacity-50"
-        >
-          {status === "checking" ? "…" : "Check"}
-        </button>
-      </div>
-      {status === "found" && estimate && (
-        <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-soft">
-          <CheckIcon className="h-3.5 w-3.5 text-success shrink-0" />
-          Estimated delivery:{" "}
-          <span className="font-medium text-ink">{estimate}</span> after
-          dispatch
-        </p>
-      )}
-      {status === "invalid" && (
-        <p className="mt-2 text-[12px] text-danger">
-          Please enter a valid 6-digit pincode.
-        </p>
-      )}
-    </div>
-  );
-}
-
 // ─── Pairs well with carousel ────────────────────────────────────────────────
 
 function PairsWellWith({
@@ -613,6 +544,13 @@ export default function PrintPage() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  if (!poster && store.catalogState !== "ready") {
+    return <main className="mx-auto max-w-lg px-5 py-16">
+      <h1 className="text-2xl font-semibold">{store.catalogState === "loading" ? "Loading print…" : "This print couldn’t load."}</h1>
+      {store.catalogState === "error" && <button className="shop-secondary mt-4" onClick={store.retryCatalog}>Try again</button>}
+      <Link to="/#catalogue" className="block py-4 underline">Back to the collection</Link>
+    </main>;
+  }
   if (!poster) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-ground px-4 text-center">
@@ -637,7 +575,7 @@ export default function PrintPage() {
       store.setCartQty(poster.id, activeSize, qty);
       setToast(`Updated: ${poster.title} — ${activeSize} × ${qty}`);
     } else {
-      store.addToCart(poster.id, activeSize, qty);
+      if (!store.addToCart(poster.id, activeSize, qty)) return;
       setToast(`Added: ${poster.title} — ${activeSize}`);
     }
   };
@@ -848,7 +786,7 @@ export default function PrintPage() {
             )}
 
             {/* Pincode checker */}
-            <PincodeChecker />
+            <DeliveryCheck quantity={qty} subtotal={unit * qty} />
 
             {/* Send on Instagram CTA */}
             <a

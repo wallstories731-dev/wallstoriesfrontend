@@ -13,7 +13,7 @@ export default function RouteEffects() {
     return()=>window.removeEventListener(LOGIN_REQUIRED_EVENT,toLogin)
   },[pathname,search,hash,navigate])
   useEffect(()=>{
-    const label=pathname==='/'?'Good walls. Great vibes.':pathname.startsWith('/print/')?'Art print':pathname.split('/').filter(Boolean).at(-1)?.replaceAll('-',' ')||'Shop'
+    const label=pathname==='/'?'Art prints':pathname.startsWith('/track')?'Track your order':pathname.startsWith('/print/')?'Art print':pathname.split('/').filter(Boolean).at(-1)?.replaceAll('-',' ')||'Shop'
     document.title=`Wall Stories — ${label}`
     if(hash){const timer=setTimeout(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:'start'}),0);return()=>clearTimeout(timer)}
     window.scrollTo({top:0,behavior:'instant'})

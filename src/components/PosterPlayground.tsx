@@ -1,3 +1,4 @@
+import studioWall from "../imports/studio-wall.webp";
 import { Link } from "react-router";
 import { useSiteContent } from "../context/SiteContentContext";
 import { DEFAULT_COPY } from "../data/siteContent";
@@ -7,19 +8,11 @@ import { formatMoney, priceFor, type Poster } from "../data/shop";
 import { useStore } from "../context/StoreContext";
 
 const walls = [
-  { name: "Logo yellow", color: "#ffe719", ink: "#2d183f" },
-  { name: "Logo purple", color: "#51316d", ink: "#ffffff" },
-  { name: "Logo pink", color: "#ce0076", ink: "#ffffff" },
-  { name: "Soft lilac", color: "#e6d5f5", ink: "#2d183f" },
+  { name: "Logo yellow", color: "#ffe719" },
+  { name: "Logo purple", color: "#51316d" },
+  { name: "Logo pink", color: "#ce0076" },
+  { name: "Soft lilac", color: "#e6d5f5" },
 ];
-function contrast(color: string) {
-  const rgb = [1, 3, 5]
-    .map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
-    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179
-    ? "#2d183f"
-    : "#ffffff";
-}
 export default function PosterPlayground({
   featured,
   onOpen,
@@ -30,7 +23,7 @@ export default function PosterPlayground({
   const { posters } = useStore();
   const { content } = useSiteContent();
   const copy = { ...DEFAULT_COPY, ...content.copy };
-  const [wall, setWall] = useState(walls[0]);
+  const [wall, setWall] = useState({ name: "Studio wall", color: "#ffffff" });
   const [pick, setPick] = useState<Poster | null>(null);
   const [announce, setAnnounce] = useState("");
   const current = pick || featured;
@@ -52,131 +45,38 @@ export default function PosterPlayground({
     setAnnounce("Meet " + chosen.title + ". A fresh pick for your wall.");
   }
   return (
-    <section className="playground-hero">
-      <div className="playground-copy">
-        <p className="playground-kicker">
-          <span /> {copy.heroKicker}
-        </p>
-        <h1>
-          {copy.heroTitle}
-          <br />
-          <span>{copy.heroHighlight}</span>
-          <i aria-hidden="true">✳</i>
-        </h1>
-        <p className="playground-intro">
-          {copy.heroIntro.split("\n").map((line, i) => (
-            <span key={i}>
-              {line}
-              {i < copy.heroIntro.split("\n").length - 1 && <br />}
-            </span>
-          ))}
-        </p>
-        <div className="playground-actions flex-wrap">
-          <a href="#catalogue" className="funk-button">
-            {copy.heroCta} <span aria-hidden="true">↘</span>
-          </a>
-          <Link to="/custom-poster" className="inline-flex min-h-11 items-center rounded-full border border-ink px-5 text-sm font-semibold hover:bg-ground-soft">
-            Create a custom poster
-          </Link>
-          <button onClick={surprise} className="surprise-button">
-            ✦ Surprise me
-          </button>
+    <section className="studio-hero" aria-labelledby="shop-heading">
+      <div className="studio-intro">
+        <p className="studio-material">{copy.heroKicker}</p>
+        <h1 id="shop-heading">{copy.heroTitle} <em>{copy.heroHighlight}</em></h1>
+        <p className="studio-description">{copy.heroIntro}</p>
+        <div className="studio-actions">
+          <a href="#catalogue" className="shop-primary">{copy.heroCta} <span aria-hidden="true">→</span></a>
+          <Link to="/custom-poster" className="shop-secondary">Create a custom poster</Link>
         </div>
-        <div className="playground-footnote">
-          <span>300 GSM matte</span>
-          <b>✳</b>
-          <span>Five sizes</span>
-          <b>✳</b>
-          <span>Printed to order</span>
+        <div className="studio-information">
+          <Link to="/shipping">Shipping &amp; returns</Link>
+          <Link to="/track">Track an order</Link>
         </div>
       </div>
-      <div
-        className="wall-preview colour-wall"
-        style={
-          {
-            backgroundColor: wall.color,
-            "--wall-ink": wall.ink,
-          } as CSSProperties
-        }
-      >
-        <span className="preview-label">YOUR WALL, BUT BETTER ↘</span>
-        <span className="preview-star" aria-hidden="true">
-          ✳
-        </span>
-        <div className="preview-frame poster-frame">
-          {current ? (
-            <button
-              onClick={() => onOpen(current)}
-              aria-label={"View wall preview of " + current.title}
-            >
-              <ArtworkImage
-                src={current.image}
-                alt={current.alt}
-                fetchPriority="high"
-              />
-            </button>
-          ) : (
-            <span>Art lives here.</span>
-          )}
+      <div className="studio-display">
+        <div className="studio-room" style={{ "--wall-colour": wall.color } as CSSProperties}>
+          <img className="studio-room-photo" src={studioWall} alt="" fetchPriority="high" />
+          {current ? <button className="studio-print" onClick={() => onOpen(current)} aria-label={"View wall preview of " + current.title}>
+            <ArtworkImage src={current.image} alt={current.alt} />
+          </button> : <Link to="/custom-poster" className="studio-print studio-custom" aria-label="Preview your own artwork on a custom poster"><span aria-hidden="true">Aa</span></Link>}
         </div>
-        <span className="preview-sticker">
-          A little art.
-          <br />A lot of feeling.
-        </span>
-        <div
-          className="wall-controls colour-controls"
-          role="group"
-          aria-label="Wall colour"
-        >
-          <span>Try a wall colour</span>
-          <div>
-            {walls.map((w) => (
-              <button
-                key={w.name}
-                style={{ backgroundColor: w.color }}
-                aria-label={w.name}
-                aria-pressed={wall.color === w.color}
-                onClick={() => paint(w)}
-                className={wall.color === w.color ? "selected" : ""}
-              />
-            ))}
-            <label
-              className="custom-wall-colour"
-              title="Choose your own wall colour"
-            >
-              <input
-                type="color"
-                value={wall.color}
-                aria-label="Custom wall colour"
-                onChange={(e) => {
-                  const color = e.target.value;
-                  if (/^#[\da-f]{6}$/i.test(color))
-                    paint({
-                      name: "Custom " + color.toUpperCase(),
-                      color,
-                      ink: contrast(color),
-                    });
-                }}
-              />
-              <span aria-hidden="true">+</span>
-            </label>
+        <div className="studio-caption">
+          {current ? <button onClick={() => onOpen(current)} className="studio-name">{current.title}<small>From {formatMoney(Math.min(...current.sizes.map(size => priceFor(current, size))))}</small></button> : <Link className="studio-name" to="/custom-poster">Custom poster preview</Link>}
+          <div className="studio-swatches" role="group" aria-label="Wall colour">
+            <span>Wall colour</span>
+            {[{name:"Studio wall", color:"#ffffff"}, ...walls].map(w => <button type="button" key={w.name} aria-label={w.name} title={w.name} aria-pressed={wall.name === w.name} onClick={() => paint(w)} style={{"--swatch":w.color} as CSSProperties} />)}
+            <label title="Custom wall colour"><input type="color" aria-label="Custom wall colour" value={wall.color} onChange={e => paint({name:"Custom colour", color:e.target.value})} /><span aria-hidden="true">+</span></label>
           </div>
         </div>
-        {current && (
-          <button className="preview-caption" onClick={() => onOpen(current)}>
-            <span>
-              {current.title}
-              <small>
-                from {formatMoney(priceFor(current, current.sizes[0]))}
-              </small>
-            </span>
-            <span>↗</span>
-          </button>
-        )}
+        {posters.filter(p => p.status !== "draft").length > 1 && <button className="studio-next" onClick={surprise}>Try another print <span aria-hidden="true">→</span></button>}
       </div>
-      <span role="status" className="sr-only">
-        {announce}
-      </span>
+      <span role="status" className="sr-only">{announce}</span>
     </section>
   );
 }

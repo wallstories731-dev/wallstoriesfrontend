@@ -79,7 +79,7 @@ export default function Footer() {
       }}
     >
       <div className="mx-auto max-w-[1240px] px-4 pt-10 sm:px-8">
-        <FooterGame />
+        <details className="shop-footer-game"><summary>Play Poster Pairs</summary><FooterGame /></details>
       </div>
       {/* Main grid */}
       <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-10 px-4 py-14 sm:px-8 md:grid-cols-4">
