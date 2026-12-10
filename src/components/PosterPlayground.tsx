@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useSiteContent } from "../context/SiteContentContext";
 import { DEFAULT_COPY } from "../data/siteContent";
 import ArtworkImage from "./ArtworkImage";
@@ -70,10 +71,13 @@ export default function PosterPlayground({
             </span>
           ))}
         </p>
-        <div className="playground-actions">
+        <div className="playground-actions flex-wrap">
           <a href="#catalogue" className="funk-button">
             {copy.heroCta} <span aria-hidden="true">↘</span>
           </a>
+          <Link to="/custom-poster" className="inline-flex min-h-11 items-center rounded-full border border-ink px-5 text-sm font-semibold hover:bg-ground-soft">
+            Create a custom poster
+          </Link>
           <button onClick={surprise} className="surprise-button">
             ✦ Surprise me
           </button>

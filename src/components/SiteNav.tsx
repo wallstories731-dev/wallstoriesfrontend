@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { label: "Shop", href: "/#catalogue" },
   { label: "Categories", href: "/categories" },
   { label: "Help", href: "/help" },
+  { label: "My Orders", href: "/my-orders" },
   { label: "Track Order", href: "/track" },
   { label: "Gallery Sets", href: "/gallery-sets" },
   { label: "Custom Poster", href: "/custom-poster" },
@@ -150,6 +151,7 @@ export default function SiteNav({
           <NavLink label="Help" href="/help" />
           <NavLink label="Gallery Sets" href="/gallery-sets" />
           <NavLink label="Custom Poster" href="/custom-poster" />
+          <NavLink label="My Orders" href="/my-orders" />
           <NavLink label="About" href="/about" />
 
           <div className="ml-auto flex items-center gap-2">
