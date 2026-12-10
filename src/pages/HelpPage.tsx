@@ -1,5 +1,5 @@
 import { useSiteContent } from "../context/SiteContentContext";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import Logo from "../components/Logo";
 import AnnouncementBar from "../components/AnnouncementBar";
 import Footer from "../components/Footer";
@@ -20,7 +20,7 @@ const FAQS = [
   },
   {
     q: "How do I check my order status?",
-    a: "After you send your order, you'll receive a reference code (WS-YYYY-XXXX). Share that code in a DM on Instagram and we'll give you the latest update. Once shipped, we'll send the tracking number in chat.",
+    a: "For website orders, open My Orders and choose Track order. For orders arranged in chat, send the shop your WS reference in your original conversation.",
   },
   {
     q: "Can I get a custom or personalised poster?",
@@ -43,8 +43,6 @@ function InstagramIcon({ className }: { className?: string }) {
 
 export default function HelpPage() {
   const { content } = useSiteContent();
-  const { pathname } = useLocation();
-  const tracking = pathname === "/track";
   const { shop } = useStore();
   const INSTAGRAM_DM_URL = "https://ig.me/m/" + shop.instagramUsername;
   return (
@@ -92,7 +90,7 @@ export default function HelpPage() {
             className="mt-3 tracking-[-0.03em] leading-[1.1] text-[var(--color-ink)] text-[32px] sm:text-[44px]"
             style={{ fontFamily: "var(--font-display)", fontWeight: 700 }}
           >
-            {tracking ? "Track your order" : "How can we help?"}
+            How can we help?
           </h1>
           {content.copy?.helpIntro && (
             <p className="my-6 whitespace-pre-line text-sm leading-7">
@@ -100,9 +98,7 @@ export default function HelpPage() {
             </p>
           )}
           <p className="mt-4 text-[15px] text-[var(--color-ink)] leading-relaxed">
-            {tracking
-              ? "Send your order reference in Instagram. The shop will confirm its status and share the courier tracking link when shipped."
-              : "Browse the quick answers below — or DM us on Instagram for anything else."}
+            Browse the quick answers below or <Link to="/track" className="underline">track your order</Link>.
           </p>
         </div>
 

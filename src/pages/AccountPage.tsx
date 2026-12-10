@@ -165,7 +165,7 @@ export default function AccountPage() {
             <div className="account-shortcuts">
               <Link to="/#photo-reviews">Share your wall ↗</Link>
               <Link to="/#catalogue">Discover a print ↗</Link>
-              <Link to="/track">Order help ↗</Link>
+              <Link to="/my-orders">My Orders ↗</Link>
             </div>
             <section aria-label="Your orders" className="mt-6">
               <h2 className="text-lg font-semibold">Your orders</h2>

@@ -268,6 +268,10 @@ export default function HomePage() {
       </header>
 
       <main className="mx-auto max-w-[1240px] px-4 sm:px-8">
+        <nav aria-label="Mobile order shortcuts" className="flex items-center justify-between gap-3 border-b border-hairline text-sm font-semibold md:hidden">
+          <Link className="inline-flex min-h-11 items-center" to="/my-orders">My Orders</Link>
+          <Link className="inline-flex min-h-11 items-center gap-2" to="/track">Track order <span aria-hidden="true">→</span></Link>
+        </nav>
         <PosterPlayground featured={featured} onOpen={setActive} />
       </main>
 

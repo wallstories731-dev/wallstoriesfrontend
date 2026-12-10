@@ -95,9 +95,15 @@ export const router = createBrowserRouter([
         }),
       },
       {
-        path: "/track",
+        path: "/my-orders",
         lazy: async () => ({
-          Component: (await import("./pages/HelpPage")).default,
+          Component: (await import("./pages/MyOrdersPage")).default,
+        }),
+      },
+      {
+        path: "/track/:orderId?",
+        lazy: async () => ({
+          Component: (await import("./pages/MyOrdersPage")).default,
         }),
       },
       {
